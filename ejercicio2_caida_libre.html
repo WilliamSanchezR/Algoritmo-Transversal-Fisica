@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ejercicio 2 — Caída Libre</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0d1117;
+      --surface:  #161b22;
+      --border:   #30363d;
+      --accent:   #58a6ff;
+      --accent2:  #3fb950;
+      --warn:     #f78166;
+      --text:     #e6edf3;
+      --muted:    #8b949e;
+      --step-bg:  #1c2128;
+      --radius:   10px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem 4rem;
+      gap: 2rem;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      max-width: 780px;
+    }
+    header .badge {
+      display: inline-block;
+      background: var(--accent);
+      color: #0d1117;
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      padding: .25rem .7rem;
+      border-radius: 20px;
+      margin-bottom: .75rem;
+    }
+    header h1 {
+      font-size: clamp(1.4rem, 4vw, 2rem);
+      font-weight: 700;
+      line-height: 1.2;
+      margin-bottom: .5rem;
+    }
+    header p {
+      color: var(--muted);
+      font-size: .95rem;
+      line-height: 1.6;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem 2rem;
+      width: 100%;
+      max-width: 780px;
+    }
+    .card h2 {
+      font-size: 1rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin-bottom: 1.2rem;
+      padding-bottom: .5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* ── Layout simulation + controls ── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      width: 100%;
+      max-width: 780px;
+    }
+    @media (max-width: 600px) { .main-grid { grid-template-columns: 1fr; } }
+
+    /* ── Inputs ── */
+    .field { display: flex; flex-direction: column; gap: .4rem; margin-bottom: 1rem; }
+    .field label { font-size: .82rem; color: var(--muted); font-weight: 600; letter-spacing: .04em; }
+    .field input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 1rem;
+      padding: .55rem .8rem;
+      transition: border-color .2s;
+      width: 100%;
+    }
+    .field input:focus { outline: none; border-color: var(--accent); }
+
+    /* ── Button ── */
+    button#calcBtn {
+      width: 100%;
+      padding: .75rem;
+      background: var(--accent);
+      color: #0d1117;
+      font-size: 1rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      letter-spacing: .03em;
+      transition: opacity .2s, transform .1s;
+      margin-top: .5rem;
+    }
+    button#calcBtn:hover { opacity: .88; }
+    button#calcBtn:active { transform: scale(.98); }
+
+    button#resetBtn {
+      width: 100%;
+      padding: .55rem;
+      background: transparent;
+      color: var(--muted);
+      font-size: .88rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: .6rem;
+      transition: color .2s, border-color .2s;
+    }
+    button#resetBtn:hover { color: var(--text); border-color: var(--muted); }
+
+    /* ── Visual canvas ── */
+    #scene {
+      display: block;
+      width: 100%;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    /* ── Steps ── */
+    .steps { display: flex; flex-direction: column; gap: .75rem; }
+    .step {
+      background: var(--step-bg);
+      border-left: 3px solid var(--border);
+      border-radius: 0 6px 6px 0;
+      padding: .75rem 1rem;
+      font-size: .9rem;
+      line-height: 1.6;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity .35s ease, transform .35s ease, border-color .35s;
+    }
+    .step.visible { opacity: 1; transform: translateY(0); border-left-color: var(--accent); }
+    .step .label { font-size: .72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: .25rem; }
+    .step .formula { font-family: 'Courier New', monospace; color: var(--accent2); }
+    .step .value  { font-weight: 700; color: var(--text); }
+
+    /* ── Answer options ── */
+    .options { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+    .option {
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: .65rem 1rem;
+      font-size: .95rem;
+      cursor: default;
+      transition: border-color .4s, background .4s, color .4s;
+    }
+    .option.correct { border-color: var(--accent2); background: #1a2f1e; color: var(--accent2); font-weight: 700; }
+    .option.wrong   { border-color: var(--border);  background: var(--step-bg); color: var(--muted); text-decoration: line-through; }
+
+    /* ── Result banner ── */
+    #resultBanner {
+      display: none;
+      align-items: center;
+      gap: .75rem;
+      padding: 1rem 1.25rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 1rem;
+      margin-top: 1rem;
+    }
+    #resultBanner.show { display: flex; }
+    #resultBanner.ok  { background: #1a2f1e; border: 1px solid var(--accent2); color: var(--accent2); }
+    #resultBanner .icon { font-size: 1.4rem; }
+
+    /* ── Error ── */
+    #errorMsg {
+      display: none;
+      color: var(--warn);
+      font-size: .85rem;
+      margin-top: .5rem;
+    }
+    #errorMsg.show { display: block; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="badge">Ejercicio 2 — SENA · Física</div>
+  <h1>Caída Libre: ¿Desde qué altura cae el objeto?</h1>
+  <p>
+    Un objeto cae libremente y pasa frente a un observador A a 300 m del suelo.
+    Dos segundos después pasa frente al observador B a 200 m del suelo.
+    Calcula la altura inicial de caída.
+  </p>
+</header>
+
+<!-- Main grid: controls + animation -->
+<div class="main-grid">
+
+  <div class="card">
+    <h2>Parámetros</h2>
+    <div class="field">
+      <label>Altura observador A (m)</label>
+      <input type="number" id="hA" value="300" min="1" />
+    </div>
+    <div class="field">
+      <label>Altura observador B (m)</label>
+      <input type="number" id="hB" value="200" min="1" />
+    </div>
+    <div class="field">
+      <label>Intervalo de tiempo Δt (s)</label>
+      <input type="number" id="dt" value="2" min="0.1" step="0.1" />
+    </div>
+    <div class="field">
+      <label>Gravedad g (m/s²)</label>
+      <input type="number" id="grav" value="9.8" min="1" step="0.1" />
+    </div>
+    <p id="errorMsg">⚠ El observador A debe estar más alto que el observador B.</p>
+    <button id="calcBtn">Calcular</button>
+    <button id="resetBtn">Restablecer valores</button>
+  </div>
+
+  <!-- Canvas scene -->
+  <div class="card" style="padding:1rem;">
+    <h2>Simulación Visual</h2>
+    <canvas id="scene" height="320"></canvas>
+  </div>
+</div>
+
+<!-- Step-by-step procedure -->
+<div class="card" id="procedureCard" style="display:none;">
+  <h2>Procedimiento Paso a Paso</h2>
+  <div class="steps" id="stepsContainer"></div>
+
+  <div id="resultBanner">
+    <span class="icon">✓</span>
+    <span id="resultText"></span>
+  </div>
+</div>
+
+<!-- Answer options -->
+<div class="card" id="optionsCard" style="display:none;">
+  <h2>Opciones de respuesta</h2>
+  <div class="options" id="optionsContainer"></div>
+</div>
+
+<script>
+  // ── DOM refs ──
+  const hAInput   = document.getElementById('hA');
+  const hBInput   = document.getElementById('hB');
+  const dtInput   = document.getElementById('dt');
+  const gravInput = document.getElementById('grav');
+  const calcBtn   = document.getElementById('calcBtn');
+  const resetBtn  = document.getElementById('resetBtn');
+  const errorMsg  = document.getElementById('errorMsg');
+  const procedureCard = document.getElementById('procedureCard');
+  const optionsCard   = document.getElementById('optionsCard');
+  const stepsContainer   = document.getElementById('stepsContainer');
+  const resultBanner     = document.getElementById('resultBanner');
+  const resultText       = document.getElementById('resultText');
+  const optionsContainer = document.getElementById('optionsContainer');
+  const canvas = document.getElementById('scene');
+  const ctx    = canvas.getContext('2d');
+
+  // ── Canvas sizing ──
+  function resizeCanvas() {
+    canvas.width  = canvas.offsetWidth;
+    canvas.height = 320;
+  }
+  resizeCanvas();
+  window.addEventListener('resize', () => { resizeCanvas(); drawScene(lastResult); });
+
+  let lastResult = null;
+  let animFrame  = null;
+  let animStart  = null;
+
+  // ── Calculate ──
+  function calculate(hA, hB, dt, g) {
+    // 100 m gap: hA - hB = ½g[(t1+dt)² - t1²]
+    // Δh = ½g(2·t1·dt + dt²)
+    // t1 = (Δh/g - dt²/2) / dt  ... wait, let me redo
+    // Δh = ½g·(4·t1·dt + dt²) ← expand (t1+dt)² - t1² = 2t1·dt + dt²
+    // Wait: (t1+dt)² - t1² = t1² + 2t1·dt + dt² - t1² = 2t1·dt + dt²
+    // Δh = hA - hB
+    // Δh = ½g·(2·t1·dt + dt²)
+    // t1 = (2·Δh/g - dt²) / (2·dt)
+    const deltaH = hA - hB;
+    const t1 = (2 * deltaH / g - dt * dt) / (2 * dt);
+    const H  = hA + 0.5 * g * t1 * t1;
+    const v1 = g * t1;
+    const t2 = t1 + dt;
+    return { deltaH, t1, v1, t2, H };
+  }
+
+  // ── Draw scene ──
+  function drawScene(result, progress = 1) {
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    const margin = 40;
+    const sceneH = H - margin * 2;
+
+    const hA    = parseFloat(hAInput.value);
+    const hB    = parseFloat(hBInput.value);
+    const hMax  = result ? Math.ceil(result.H * 1.05) : Math.max(hA, hB) * 1.4;
+
+    const toY = h => margin + sceneH * (1 - h / hMax);
+
+    // Ground
+    ctx.fillStyle = '#2d3a2d';
+    ctx.fillRect(0, toY(0), W, H - toY(0));
+    ctx.fillStyle = '#3fb950';
+    ctx.fillRect(0, toY(0) - 2, W, 3);
+
+    // Height axis
+    ctx.strokeStyle = '#30363d';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(margin, margin); ctx.lineTo(margin, H - margin); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Tick marks
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '10px Segoe UI';
+    ctx.textAlign = 'right';
+    const ticks = [0, 100, 200, 300, 400, 500].filter(v => v <= hMax + 20);
+    ticks.forEach(v => {
+      const y = toY(v);
+      ctx.beginPath(); ctx.moveTo(margin - 5, y); ctx.lineTo(margin + 4, y); ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillText(v + ' m', margin - 8, y + 4);
+    });
+
+    // Observer A line
+    const yA = toY(hA);
+    ctx.strokeStyle = '#58a6ff55';
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.moveTo(margin, yA); ctx.lineTo(W, yA); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#58a6ff';
+    ctx.font = 'bold 11px Segoe UI';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Obs. A  (${hA} m)`, margin + 8, yA - 5);
+
+    // Observer B line
+    const yB = toY(hB);
+    ctx.strokeStyle = '#f0883e55';
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.moveTo(margin, yB); ctx.lineTo(W, yB); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#f0883e';
+    ctx.fillText(`Obs. B  (${hB} m)`, margin + 8, yB - 5);
+
+    if (result) {
+      // Initial height line
+      const yH = toY(result.H);
+      ctx.strokeStyle = '#3fb95055';
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.moveTo(margin, yH); ctx.lineTo(W, yH); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#3fb950';
+      ctx.fillText(`Altura inicial  (${result.H.toFixed(2)} m)`, margin + 8, yH - 5);
+
+      // Object falling (animated)
+      const fallDist = result.H; // total fall
+      const objH  = result.H - 0.5 * 9.8 * Math.pow(progress * result.t2 * 1.2, 2);
+      const clampH = Math.max(0, objH);
+      const yObj  = toY(clampH);
+
+      // Glow
+      const grad = ctx.createRadialGradient(W / 2, yObj, 0, W / 2, yObj, 16);
+      grad.addColorStop(0, 'rgba(248,214,68,.7)');
+      grad.addColorStop(1, 'rgba(248,214,68,0)');
+      ctx.beginPath(); ctx.arc(W / 2, yObj, 16, 0, Math.PI * 2);
+      ctx.fillStyle = grad; ctx.fill();
+
+      // Ball
+      ctx.beginPath(); ctx.arc(W / 2, yObj, 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#f8d644'; ctx.fill();
+      ctx.strokeStyle = '#c9a800'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+  }
+
+  // ── Animation ──
+  function animate(result, duration = 2800) {
+    cancelAnimationFrame(animFrame);
+    animStart = null;
+    function frame(ts) {
+      if (!animStart) animStart = ts;
+      const progress = Math.min((ts - animStart) / duration, 1);
+      drawScene(result, progress);
+      if (progress < 1) animFrame = requestAnimationFrame(frame);
+    }
+    animFrame = requestAnimationFrame(frame);
+  }
+
+  // ── Build step element ──
+  function makeStep(label, formula, value) {
+    const el = document.createElement('div');
+    el.className = 'step';
+    el.innerHTML = `<div class="label">${label}</div>
+      <div class="formula">${formula}</div>
+      <div class="value">${value}</div>`;
+    return el;
+  }
+
+  // ── Reveal steps sequentially ──
+  function revealSteps(steps, cb) {
+    steps.forEach((el, i) => {
+      setTimeout(() => {
+        el.classList.add('visible');
+        if (i === steps.length - 1 && cb) cb();
+      }, 300 + i * 450);
+    });
+  }
+
+  // ── Main calc + render ──
+  function run() {
+    const hA = parseFloat(hAInput.value);
+    const hB = parseFloat(hBInput.value);
+    const dt = parseFloat(dtInput.value);
+    const g  = parseFloat(gravInput.value);
+
+    errorMsg.classList.remove('show');
+
+    if (hA <= hB) {
+      errorMsg.classList.add('show');
+      return;
+    }
+
+    const r = calculate(hA, hB, dt, g);
+    lastResult = r;
+
+    // ── Procedure ──
+    stepsContainer.innerHTML = '';
+    resultBanner.classList.remove('show', 'ok');
+    procedureCard.style.display = 'block';
+    optionsCard.style.display   = 'block';
+
+    const steps = [];
+
+    steps.push(makeStep(
+      'Datos del problema',
+      `h_A = ${hA} m  |  h_B = ${hB} m  |  Δt = ${dt} s  |  g = ${g} m/s²`,
+      `Δh = h_A − h_B = ${hA} − ${hB} = ${r.deltaH} m`
+    ));
+
+    steps.push(makeStep(
+      'Paso 1 — Ecuación de posición en caída libre',
+      `h = H − ½·g·t²  →  t₁ cuando el objeto está en h_A`,
+      `Diferencia: Δh = ½g·(2·t₁·Δt + Δt²)`
+    ));
+
+    steps.push(makeStep(
+      'Paso 2 — Despejar t₁',
+      `t₁ = (2·Δh/g − Δt²) / (2·Δt)`,
+      `t₁ = (2·${r.deltaH}/${g} − ${dt}²) / (2·${dt}) = ${r.t1.toFixed(4)} s`
+    ));
+
+    steps.push(makeStep(
+      'Paso 3 — Velocidad al pasar por el observador A',
+      `v₁ = g · t₁`,
+      `v₁ = ${g} × ${r.t1.toFixed(4)} = ${r.v1.toFixed(4)} m/s`
+    ));
+
+    steps.push(makeStep(
+      'Paso 4 — Calcular la altura inicial H',
+      `H = h_A + ½·g·t₁²`,
+      `H = ${hA} + ½·${g}·(${r.t1.toFixed(4)})² = ${hA} + ${(0.5 * g * r.t1 ** 2).toFixed(4)} = ${r.H.toFixed(2)} m`
+    ));
+
+    steps.forEach(s => stepsContainer.appendChild(s));
+    revealSteps(steps, () => {
+      resultText.textContent = `La altura inicial de caída es H ≈ ${r.H.toFixed(2)} m`;
+      resultBanner.classList.add('show', 'ok');
+    });
+
+    // ── Options (based on default values from SENA worksheet) ──
+    const fixedOptions = [
+      { label: 'a. 250,88 m', val: 250.88 },
+      { label: 'b. 100,66 m', val: 100.66 },
+      { label: 'c. 382,45 m', val: 382.45 },
+      { label: 'd. 50,32 m',  val: 50.32  },
+    ];
+    optionsContainer.innerHTML = '';
+    const tolerance = 0.5;
+    fixedOptions.forEach(opt => {
+      const el = document.createElement('div');
+      el.className = 'option';
+      el.textContent = opt.label;
+      const correct = Math.abs(opt.val - r.H) < tolerance;
+      setTimeout(() => el.classList.add(correct ? 'correct' : 'wrong'), 2600);
+      optionsContainer.appendChild(el);
+    });
+
+    // ── Animate ──
+    animate(r);
+  }
+
+  // ── Reset ──
+  function reset() {
+    hAInput.value   = 300;
+    hBInput.value   = 200;
+    dtInput.value   = 2;
+    gravInput.value = 9.8;
+    errorMsg.classList.remove('show');
+    procedureCard.style.display = 'none';
+    optionsCard.style.display   = 'none';
+    lastResult = null;
+    cancelAnimationFrame(animFrame);
+    resizeCanvas();
+    drawScene(null);
+  }
+
+  calcBtn.addEventListener('click', run);
+  resetBtn.addEventListener('click', reset);
+
+  // Initial blank scene
+  drawScene(null);
+</script>
+</body>
+</html>
